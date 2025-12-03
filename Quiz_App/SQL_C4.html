@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc nghiệm SQL (Hiển thị chi tiết đáp án)</title>
+    <style>
+        /* CSS - Giao diện */
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0;
+        }
+
+        .quiz-container {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 700px;
+            max-width: 95%;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .quiz-header { margin-bottom: 20px; }
+        .quiz-header h2 { margin: 0 0 10px 0; color: #1a1a1a; font-size: 22px; }
+
+        .progress-bar {
+            height: 6px; background-color: #e9ecef; border-radius: 3px; overflow: hidden; margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%; background-color: #0d6efd; width: 0%; transition: width 0.3s ease;
+        }
+        .progress-text {
+            color: #6c757d; font-size: 14px; margin-top: 5px; display: block; text-align: right;
+        }
+
+        .question-text {
+            font-size: 18px; font-weight: 600; margin-bottom: 25px; color: #212529; line-height: 1.5;
+        }
+
+        .option-list { list-style-type: none; padding: 0; margin: 0; }
+        .option-item {
+            background-color: #fff; border: 2px solid #e9ecef; border-radius: 8px; padding: 15px;
+            margin-bottom: 12px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center;
+        }
+        .option-item:hover { background-color: #f8f9fa; border-color: #dee2e6; }
+        .option-item.selected {
+            background-color: #e7f1ff; border-color: #0d6efd; color: #0d6efd; font-weight: 500;
+        }
+
+        .footer-buttons {
+            display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-prev { background-color: #e9ecef; color: #495057; }
+        .btn-next { background-color: #0d6efd; color: white; }
+        .btn-next:hover { background-color: #0b5ed7; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* --- CSS CHO PHẦN KẾT QUẢ --- */
+        .result-box { text-align: center; margin-bottom: 20px; }
+        .score-display { font-size: 40px; font-weight: bold; color: #0d6efd; margin: 10px 0; }
+        
+        .review-container {
+            max-height: 500px;
+            overflow-y: auto;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .review-item {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+        }
+
+        .review-item.correct {
+            background-color: #d1e7dd;
+            border-color: #badbcc;
+        }
+
+        .review-item.wrong {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+
+        .review-question { font-weight: bold; margin-bottom: 8px; }
+        .review-detail { font-size: 14px; margin: 4px 0; line-height: 1.4; }
+        .text-success { color: #0f5132; font-weight: bold; }
+        .text-danger { color: #842029; font-weight: bold; }
+        
+        .review-container::-webkit-scrollbar { width: 8px; }
+        .review-container::-webkit-scrollbar-track { background: #f1f1f1; }
+        .review-container::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quizContainer">
+        <div class="quiz-header">
+            <h2>Kiểm tra kiến thức SQL</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-text" id="progressText">Câu 1/23</span>
+        </div>
+
+        <div id="quiz-content">
+            <div class="question-text" id="question">Loading...</div>
+            <ul class="option-list" id="options"></ul>
+        </div>
+
+        <div class="footer-buttons">
+            <button class="btn btn-prev" id="prevBtn" onclick="prevQuestion()" disabled>Quay lại</button>
+            <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Tiếp theo</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Dữ liệu câu hỏi (23 câu) ---
+       // --- Dữ liệu câu hỏi mới (14 câu về View) ---
+       // --- Dữ liệu câu hỏi mới (57 câu - Full các phần) ---
+        const quizData = [
+            // --- I. Biến (Variable) ---
+            {
+                question: "Khái niệm nào sau đây mô tả đúng về Biến (Variable) trong SQL?",
+                a: "Là vùng nhớ trong ổ cứng được đặt tên để chứa giá trị dữ liệu.",
+                b: "Là vùng nhớ trong bộ nhớ được đặt tên để chứa giá trị dữ liệu.",
+                c: "Là một cột trong bảng cơ sở dữ liệu.",
+                d: "Là một hàm dùng để tính toán giá trị.",
+                correct: "b"
+            },
+            {
+                question: "Biến trong SQL có thể được phân thành mấy loại?",
+                a: "1 loại: Biến cục bộ.",
+                b: "2 loại: Biến cục bộ (Local Variables) và Biến toàn cục (Global Variables).",
+                c: "3 loại: Biến cục bộ, Biến toàn cục và Biến hệ thống.",
+                d: "4 loại.",
+                correct: "b"
+            },
+            {
+                question: "Trong Transact-SQL, loại biến nào được khai báo và sử dụng tạm thời khi thực thi câu lệnh SQL?",
+                a: "Biến toàn cục (Global Variables).",
+                b: "Biến hệ thống.",
+                c: "Biến cục bộ (Local Variables).",
+                d: "Biến tham chiếu.",
+                correct: "c"
+            },
+            {
+                question: "Cú pháp khai báo biến cục bộ trong Transact-SQL là gì?",
+                a: "DECLARE @local_variable_name [AS] data_type",
+                b: "SET @local_variable_name = value",
+                c: "SELECT @local_variable_name AS data_type",
+                d: "CREATE VARIABLE @local_variable_name AS data_type",
+                correct: "a"
+            },
+            {
+                question: "Có thể sử dụng những lệnh nào sau đây để gán giá trị cho biến cục bộ?",
+                a: "Chỉ dùng SET.",
+                b: "Chỉ dùng SELECT.",
+                c: "Dùng SET hoặc SELECT.",
+                d: "Dùng UPDATE.",
+                correct: "c"
+            },
+            {
+                question: "Lệnh nào dùng để xem giá trị hiện hành của biến?",
+                a: "SELECT @biến",
+                b: "PRINT @biến",
+                c: "SHOW @biến",
+                d: "DISPLAY @biến",
+                correct: "b"
+            },
+            {
+                question: "Biến toàn cục (Global Variables) trong SQL Server có đặc điểm gì?",
+                a: "Là biến do người dùng tự khai báo.",
+                b: "Là biến có sẵn và do hệ thống quản lý.",
+                c: "Tên biến bắt đầu bằng một ký hiệu @.",
+                d: "Chỉ sử dụng tạm thời trong phạm vi một câu lệnh SQL.",
+                correct: "b"
+            },
+            {
+                question: "Tên biến toàn cục (Global Variables) bắt đầu bằng mấy ký hiệu?",
+                a: "Một ký hiệu @.",
+                b: "Hai ký hiệu @@.",
+                c: "Ba ký hiệu @@@.",
+                d: "Không có ký hiệu nào.",
+                correct: "b"
+            },
+            {
+                question: "Biến toàn cục @@VERSION dùng để làm gì?",
+                a: "Tổng số bản ghi.",
+                b: "Số mã lỗi của câu lệnh gần nhất.",
+                c: "Trạng thái việc đọc dữ liệu.",
+                d: "Hiển thị phiên bản của SQL Server.",
+                correct: "d"
+            },
+            {
+                question: "Biến toàn cục @@RowCount dùng để làm gì?",
+                a: "Trả về mã lỗi của câu lệnh gần nhất.",
+                b: "Tổng số bản ghi (số dòng chịu ảnh hưởng).",
+                c: "Trạng thái của Cursor.",
+                d: "Phiên bản SQL Server.",
+                correct: "b"
+            },
+
+            // --- II. Kiểu dữ liệu ---
+            {
+                question: "Kiểu dữ liệu số nguyên Int có kích thước là bao nhiêu và miền giá trị lưu trữ là gì?",
+                a: "1 byte, từ 0 đến 255.",
+                b: "2 bytes, từ -32768 đến +32767.",
+                c: "4 bytes, từ -2,147,483,648 đến +2,147,483,647.",
+                d: "8 bytes.",
+                correct: "c"
+            },
+            {
+                question: "Kiểu dữ liệu số nguyên TinyInt có kích thước là bao nhiêu và miền giá trị lưu trữ là gì?",
+                a: "1 byte, từ 0 đến 255.",
+                b: "2 bytes, từ -32768 đến +32767.",
+                c: "4 bytes, từ -2,147,483,648 đến +2,147,483,647.",
+                d: "1 byte, chỉ nhận giá trị 0, 1 hoặc Null.",
+                correct: "a"
+            },
+            {
+                question: "Kiểu dữ liệu Bit dùng để lưu trữ giá trị nào?",
+                a: "0 đến 255.",
+                b: "Chỉ có 0 hoặc 1.",
+                c: "0, 1 hoặc Null.",
+                d: "Chỉ có Null.",
+                correct: "c"
+            },
+            {
+                question: "Kiểu dữ liệu dạng số thập phân Decimal hoặc Numeric có kích thước là bao nhiêu?",
+                a: "4 bytes.",
+                b: "8 bytes.",
+                c: "17 bytes (tối đa).",
+                d: "1 byte.",
+                correct: "c"
+            },
+            {
+                question: "Kiểu dữ liệu dạng số thực Float có kích thước là bao nhiêu?",
+                a: "4 bytes.",
+                b: "8 bytes.",
+                c: "17 bytes.",
+                d: "1 byte.",
+                correct: "b"
+            },
+            {
+                question: "Kiểu dữ liệu dạng chuỗi có độ dài cố định Char có thể lưu trữ tối đa bao nhiêu ký tự, với mỗi ký tự là một byte?",
+                a: "Từ 1 đến 4000 ký tự.",
+                b: "Từ 1 đến 8000 ký tự.",
+                c: "Từ 1 đến 2,147,483,647 ký tự.",
+                d: "Từ 1 đến 255 ký tự.",
+                correct: "b"
+            },
+            {
+                question: "Kiểu dữ liệu dạng chuỗi có độ dài biến đổi VarChar có thể lưu trữ tối đa bao nhiêu ký tự, với mỗi ký tự là 1 byte?",
+                a: "Từ 1 đến 4000 ký tự.",
+                b: "Từ 1 đến 8000 ký tự.",
+                c: "Từ 1 đến 2,147,483,647 ký tự.",
+                d: "Từ 1 đến 255 ký tự.",
+                correct: "b"
+            },
+            {
+                question: "Các kiểu dữ liệu dạng chuỗi dùng font chữ Unicode như NChar và NVarChar có kích thước mỗi ký tự là bao nhiêu byte?",
+                a: "1 byte.",
+                b: "2 bytes.",
+                c: "4 bytes.",
+                d: "8 bytes.",
+                correct: "b"
+            },
+            {
+                question: "Kiểu dữ liệu DateTime (dạng ngày và giờ) có kích thước là bao nhiêu byte và miền giá trị từ ngày nào đến ngày nào?",
+                a: "4 bytes, từ 01/01/1900 đến 06/06/2079.",
+                b: "8 bytes, từ 01/01/1753 đến 31/12/9999.",
+                c: "8 bytes, từ 01/01/1900 đến 31/12/9999.",
+                d: "4 bytes, từ 01/01/1753 đến 06/06/2079.",
+                correct: "b"
+            },
+            {
+                question: "Kiểu dữ liệu dạng chuỗi nhị phân Image có thể lưu trữ tối đa bao nhiêu bytes?",
+                a: "Từ 1 đến 8000 bytes.",
+                b: "Từ 1 đến 2,147,483,647 bytes.",
+                c: "Từ 1 đến 4000 bytes.",
+                d: "Từ 1 đến 1073741823 bytes.",
+                correct: "b"
+            },
+
+            // --- III. Cấu trúc điều khiển và Cursor ---
+            {
+                question: "Microsoft SQL Server hỗ trợ mấy loại chú thích (comment)? Kể tên.",
+                a: "Một loại: Chú thích một dòng (--).",
+                b: "Hai loại: Chú thích một dòng (--) và chú thích nhiều dòng (/* ... */).",
+                c: "Ba loại.",
+                d: "Bốn loại.",
+                correct: "b"
+            },
+            {
+                question: "Trong cấu trúc lệnh IF, để gom nhiều lệnh lại thành một khối lệnh (block of statements), người ta sử dụng từ khóa nào?",
+                a: "( )",
+                b: "[ ]",
+                c: "BEGIN ... END",
+                d: "DO ... WHILE",
+                correct: "c"
+            },
+            {
+                question: "Lệnh nào dùng để ngắt vòng lặp (thoát khỏi vòng lặp) trong cấu trúc WHILE?",
+                a: "continue",
+                b: "exit",
+                c: "break",
+                d: "stop",
+                correct: "c"
+            },
+            {
+                question: "Biểu thức CASE trong SQL Server có mấy dạng chính?",
+                a: "1 dạng: Dạng so sánh biểu thức.",
+                b: "2 dạng: Dạng so sánh biểu thức (Case biểu thức...) và dạng so sánh điều kiện (Case When điều kiện...).",
+                c: "3 dạng.",
+                d: "4 dạng.",
+                correct: "b"
+            },
+            {
+                question: "Khai báo con trỏ (Cursor) có thể chứa những phần tùy chọn nào?",
+                a: "Phạm vi, di chuyển, trạng thái, xử lý.",
+                b: "Chỉ có phạm vi và di chuyển.",
+                c: "Chỉ có trạng thái và xử lý.",
+                d: "Không có tùy chọn nào.",
+                correct: "a"
+            },
+            {
+                question: "Mệnh đề SELECT trong khai báo con trỏ không được chứa các mệnh đề nào?",
+                a: "WHERE, ORDER BY.",
+                b: "GROUP BY, HAVING.",
+                c: "Into, Compute, Compute by.",
+                d: "TOP, DISTINCT.",
+                correct: "c"
+            },
+            {
+                question: "Trong khai báo Cursor, tùy chọn Local (phạm vi) có ý nghĩa gì?",
+                a: "Sử dụng chung cho cả kết nối.",
+                b: "Chỉ sử dụng trong phạm vi khai báo (mặc định).",
+                c: "Chỉ sử dụng trong một phiên làm việc.",
+                d: "Chỉ sử dụng cho câu lệnh SQL hiện tại.",
+                correct: "b"
+            },
+            {
+                question: "Trong khai báo Cursor, tùy chọn ForWard_Only (di chuyển) có ý nghĩa gì?",
+                a: "Di chuyển tùy ý (trước, sau, đầu, cuối).",
+                b: "Chỉ di chuyển một hướng từ trước ra sau (mặc định).",
+                c: "Chỉ di chuyển về đầu hoặc cuối.",
+                d: "Di chuyển ngược lại (từ sau ra trước).",
+                correct: "b"
+            },
+            {
+                question: "Trong khai báo Cursor, tùy chọn Static (trạng thái) có ý nghĩa gì?",
+                a: "Dữ liệu trên Cursor sẽ thay đổi khi dữ liệu trong bảng nguồn thay đổi.",
+                b: "Dữ liệu trên Cursor không thay đổi mặc dù dữ liệu trong bảng nguồn thay đổi (mặc định).",
+                c: "Giống Dynamic nhưng chỉ thay đổi những dòng bị cập nhật.",
+                d: "Chỉ cho phép đọc dữ liệu.",
+                correct: "b"
+            },
+            {
+                question: "Các thao tác cần thực hiện khi xử lý dữ liệu trên Cursor theo thứ tự là gì?",
+                a: "Mở Cursor, Định nghĩa biến Cursor, Duyệt và xử lý, Đóng và giải phóng Cursor.",
+                b: "Định nghĩa biến Cursor, Mở Cursor, Duyệt và xử lý, Đóng và giải phóng Cursor.",
+                c: "Định nghĩa biến Cursor, Duyệt và xử lý, Mở Cursor, Đóng và giải phóng Cursor.",
+                d: "Định nghĩa biến Cursor, Mở Cursor, Đóng và giải phóng Cursor, Duyệt và xử lý.",
+                correct: "b"
+            },
+            {
+                question: "Lệnh nào dùng để hủy Cursor và giải phóng bộ nhớ?",
+                a: "close tên_biến_cursor",
+                b: "open tên_biến_cursor",
+                c: "deallocate tên_biến_cursor",
+                d: "delete tên_biến_cursor",
+                correct: "c"
+            },
+            {
+                question: "Lệnh FETCH NEXT trong Cursor dùng để làm gì?",
+                a: "Di chuyển về đầu.",
+                b: "Di chuyển về cuối.",
+                c: "Di chuyển về sau (đến bản ghi kế tiếp).",
+                d: "Di chuyển tùy ý.",
+                correct: "c"
+            },
+            {
+                question: "Biến toàn cục @@FETCH_STATUS có giá trị bằng 0 có ý nghĩa gì khi sử dụng Cursor?",
+                a: "Ngoài dòng dữ liệu (lần đi kế tiếp không thành công).",
+                b: "Đang trong dòng dữ liệu (lần đi kế tiếp thành công).",
+                c: "Lỗi xảy ra.",
+                d: "Cursor đã bị đóng.",
+                correct: "b"
+            },
+            {
+                question: "Theo tài liệu, tại sao lại tránh sử dụng Cursor?",
+                a: "Vì nó không hỗ trợ tính năng bảo mật.",
+                b: "Vì nó làm giảm hiệu suất truy vấn.",
+                c: "Tài liệu không nói rõ lý do.",
+                d: "Tài liệu có đề cập rằng nên tránh sử dụng Cursor, nhưng không nêu rõ lý do trong phần 'Tại sao lại tránh sử dụng cursor?'.",
+                correct: "d"
+            },
+            {
+                question: "Những cách nào được đề xuất để tránh sử dụng Cursor?",
+                a: "Sử dụng câu lệnh SQL chuẩn (chẳng hạn: Case).",
+                b: "Sử dụng lặp (while).",
+                c: "Sử dụng bảng tạm.",
+                d: "Cả A, B, và C.",
+                correct: "d"
+            },
+
+            // --- IV. Nội thủ tục (Stored Procedure) ---
+            {
+                question: "Khái niệm nào mô tả đúng về Stored Procedure (SP)?",
+                a: "Là một hàm chỉ trả về một giá trị vô hướng.",
+                b: "Là các chương trình được lưu trữ trong CSDL.",
+                c: "Là một câu lệnh SQL được lưu trữ tạm thời.",
+                d: "Là một biến toàn cục.",
+                correct: "b"
+            },
+            {
+                question: "Một trong những lợi ích của Stored Procedure là gì?",
+                a: "Tăng thời gian biên dịch.",
+                b: "Giảm thời gian biên dịch.",
+                c: "Phức tạp trong bảo trì.",
+                d: "Tăng dung lượng truyền dữ liệu.",
+                correct: "b"
+            },
+            {
+                question: "Stored Procedure người dùng (user sp) gồm mấy loại?",
+                a: "1 loại: User stored procedure.",
+                b: "2 loại: User stored procedure và Defined function.",
+                c: "3 loại: Trigger, User stored procedure, Defined function.",
+                d: "4 loại.",
+                correct: "c"
+            },
+            {
+                question: "Khi một SP được chạy lần đầu tiên, nó sẽ được biên dịch qua mấy bước?",
+                a: "3 bước.",
+                b: "4 bước.",
+                c: "5 bước.",
+                d: "6 bước.",
+                correct: "c"
+            },
+            {
+                question: "Một trong các bước biên dịch thủ tục là gì?",
+                a: "Lưu trữ tên thủ tục vào bảng syscolumns.",
+                b: "Kiểm tra sự tồn tại của các đối tượng (view, table,...) mà thủ tục tham chiếu tới.",
+                c: "Sinh ra mô hình truy vấn của thủ tục và lưu vào bảng sysobjects.",
+                d: "Thủ tục được phân tích thành một phần duy nhất.",
+                correct: "b"
+            },
+            {
+                question: "Sau khi biên dịch, Stored Procedure sẽ sinh ra một mô hình truy vấn và mô hình này sẽ được lưu ở đâu?",
+                a: "Trong ổ cứng của máy chủ.",
+                b: "Trong một CSDL của SQL server.",
+                c: "Trong bộ nhớ RAM.",
+                d: "Trong file cấu hình.",
+                correct: "b"
+            },
+            {
+                question: "Khi SP được chạy lần đầu tiên, cây truy vấn sẽ được đọc và tối ưu thành gì và chạy, giúp tiết kiệm thời gian tái phân tích, biên dịch mỗi khi chạy lại thủ tục?",
+                a: "Tối ưu thành kế hoạch truy vấn và lưu trong bảng syscomments.",
+                b: "Tối ưu thành một kế hoạch thủ tục (procedure plan) và được chạy.",
+                c: "Tối ưu thành mô hình truy vấn và được lưu vào bảng sysprocedure.",
+                d: "Tối ưu thành mã máy.",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp cơ bản để tạo Stored Procedure là gì?",
+                a: "CREATE FUNCTION procedurename AS BEGIN ... END",
+                b: "CREATE PROCEDURE procedurename AS BEGIN ... END",
+                c: "CREATE TRIGGER procedurename AS BEGIN ... END",
+                d: "EXEC procedurename",
+                correct: "b"
+            },
+            {
+                question: "Trong khai báo tham số của SP, từ khóa nào chỉ định tham số đó sẽ nhận giá trị trả về?",
+                a: "INPUT",
+                b: "RETURN",
+                c: "OUTPUT",
+                d: "READONLY",
+                correct: "c"
+            },
+            {
+                question: "Cú pháp nào sau đây dùng để thực thi (gọi) một Stored Procedure?",
+                a: "CALL tên_thủ_tục giá_trị",
+                b: "EXEC tên_thủ_tục giá_trị | @biến [output]",
+                c: "RUN tên_thủ_tục giá_trị",
+                d: "ACTIVATE tên_thủ_tục giá_trị",
+                correct: "b"
+            },
+            {
+                question: "Lệnh nào dùng để xóa một Stored Procedure?",
+                a: "DELETE PROCEDURE tên_thủ_tục",
+                b: "REMOVE PROCEDURE tên_thủ_tục",
+                c: "DROP PROCEDURE tên_thủ_tục",
+                d: "ALTER PROCEDURE tên_thủ_tục",
+                correct: "c"
+            },
+            {
+                question: "Lệnh nào dùng để thay đổi (chỉnh sửa) một Stored Procedure đã tồn tại?",
+                a: "DROP PROCEDURE tên_thủ_tục",
+                b: "UPDATE PROCEDURE tên_thủ_tục",
+                c: "ALTER PROCEDURE tên_thủ_tục",
+                d: "SET PROCEDURE tên_thủ_tục",
+                correct: "c"
+            },
+
+            // --- V. Kiểm soát lỗi với TRY...CATCH ---
+            {
+                question: "Khối lệnh nào chứa các câu lệnh cần thực hiện, và nếu gặp lỗi sẽ chuyển sang xử lý trong khối khác?",
+                a: "BEGIN CATCH ... END CATCH",
+                b: "BEGIN FINALLY ... END FINALLY",
+                c: "BEGIN TRY ... END TRY",
+                d: "BEGIN TRANSACTION ... END TRANSACTION",
+                correct: "c"
+            },
+            {
+                question: "Theo tài liệu, hai khối lệnh TRY và CATCH phải có mối quan hệ gì?",
+                a: "Phải cùng nằm trong một giao tác (Transaction).",
+                b: "Phải nằm liền kề nhau (Sau khối Try phải là khối Catch).",
+                c: "Có thể nằm cách xa nhau.",
+                d: "Khối CATCH phải đứng trước khối TRY.",
+                correct: "b"
+            },
+            {
+                question: "Hàm hệ thống nào cung cấp thông tin về tên thủ tục hoặc Trigger phát sinh lỗi trong khối CATCH?",
+                a: "ERROR_NUMBER()",
+                b: "ERROR_MESSAGE()",
+                c: "ERROR_PROCEDURE()",
+                d: "ERROR_LINE()",
+                correct: "c"
+            },
+            {
+                question: "Hàm hệ thống ERROR_SEVERITY() trong khối CATCH dùng để làm gì?",
+                a: "Trả lại mã lỗi.",
+                b: "Trả lại mức độ nghiêm trọng của lỗi.",
+                c: "Trả lại trạng thái lỗi.",
+                d: "Trả lại thông báo lỗi dưới dạng văn bản.",
+                correct: "b"
+            },
+
+            // --- VI. Hàm (Function) ---
+            {
+                question: "Có mấy loại hàm (Function) chính trong SQL Server được đề cập trong tài liệu?",
+                a: "1 loại: Scalar Functions.",
+                b: "2 loại: Scalar Functions (Hàm trả về giá trị vô hướng) và Table-Valued Functions (Hàm trả về bảng).",
+                c: "3 loại: Scalar Functions, Table-Valued Functions, và System Functions.",
+                d: "4 loại.",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp RETURNS return_data_type trong khai báo hàm dùng cho loại hàm nào?",
+                a: "Table-Valued Functions.",
+                b: "Scalar Functions (Hàm trả về giá trị vô hướng).",
+                c: "Cả hai loại.",
+                d: "Trigger.",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp RETURNS TABLE trong khai báo hàm dùng cho loại hàm nào?",
+                a: "Scalar Functions.",
+                b: "Table-Valued Functions (dạng Inline).",
+                c: "Stored Procedure.",
+                d: "User Defined Function (dạng Multi-statement).",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp nào sau đây dùng để gọi thực thi (sử dụng) một hàm trong SQL Server?",
+                a: "EXEC tên_hàm (tham_số)",
+                b: "= tên_hàm (giá_trị | @biến [, ...n])",
+                c: "CALL tên_hàm (tham_số)",
+                d: "RUN tên_hàm (tham_số)",
+                correct: "b"
+            },
+            {
+                question: "So sánh giữa UDFs (Hàm người dùng) và SP (Stored Procedure), điểm khác biệt nào sau đây là đúng?",
+                a: "UDF có thể đưa giá trị tham số ra ngoài bằng OUTPUT.",
+                b: "SP không thể trả về một bảng dữ liệu.",
+                c: "Giá trị các tham số của UDF không được truyền ra ngoài.",
+                d: "SP chỉ trả về kiểu dữ liệu giá trị kiểu vô hướng.",
+                correct: "c"
+            },
+            {
+                question: "Trong so sánh UDF và SP, loại nào có thể trả về một giá trị vô hướng hoặc một bảng dữ liệu?",
+                a: "Stored Procedure (SP).",
+                b: "User Defined Functions (UDF).",
+                c: "Cả hai đều có thể.",
+                d: "Cả hai đều không thể.",
+                correct: "b"
+            }
+        ];
+
+        let currentQuiz = 0;
+        let userAnswers = {};
+
+        const questionEl = document.getElementById('question');
+        const optionsEl = document.getElementById('options');
+        const progressTextEl = document.getElementById('progressText');
+        const progressFillEl = document.getElementById('progressFill');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const quizContainer = document.getElementById('quizContainer');
+
+        function loadQuiz() {
+            optionsEl.innerHTML = "";
+            const currentData = quizData[currentQuiz];
+
+            // Update Header info
+            progressTextEl.innerText = `Câu ${currentQuiz + 1}/${quizData.length}`;
+            const percent = ((currentQuiz + 1) / quizData.length) * 100;
+            progressFillEl.style.width = `${percent}%`;
+
+            // Update Question
+            questionEl.innerText = currentData.question;
+
+            // Render Options
+            const options = ['a', 'b', 'c', 'd'];
+            options.forEach(key => {
+                const li = document.createElement('li');
+                li.classList.add('option-item');
+                // Nếu người dùng đã chọn trước đó thì highlight
+                if (userAnswers[currentQuiz] === key) {
+                    li.classList.add('selected');
+                }
+
+                // Nội dung: "A. Nội dung đáp án"
+                li.innerHTML = `<strong>${key.toUpperCase()}.</strong> &nbsp; ${currentData[key]}`;
+                
+                li.addEventListener('click', () => selectOption(key, li));
+                optionsEl.appendChild(li);
+            });
+
+            // Button states
+            prevBtn.disabled = currentQuiz === 0;
+            if (currentQuiz === quizData.length - 1) {
+                nextBtn.innerText = "Nộp bài";
+                nextBtn.style.backgroundColor = "#28a745";
+            } else {
+                nextBtn.innerText = "Tiếp theo";
+                nextBtn.style.backgroundColor = "#0d6efd";
+            }
+        }
+
+        function selectOption(key, element) {
+            userAnswers[currentQuiz] = key;
+            const items = document.querySelectorAll('.option-item');
+            items.forEach(i => i.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function nextQuestion() {
+            if (currentQuiz < quizData.length - 1) {
+                currentQuiz++;
+                loadQuiz();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuiz > 0) {
+                currentQuiz--;
+                loadQuiz();
+            }
+        }
+
+        // --- HÀM XỬ LÝ KẾT QUẢ ĐÃ CẬP NHẬT ---
+        function finishQuiz() {
+            let score = 0;
+            let reviewHTML = "";
+
+            quizData.forEach((q, index) => {
+                const userChoice = userAnswers[index];
+                const isCorrect = userChoice === q.correct;
+                
+                // Lấy nội dung text của lựa chọn người dùng (nếu có)
+                const userChoiceText = userChoice ? q[userChoice] : "";
+
+                if (isCorrect) score++;
+
+                reviewHTML += `
+                    <div class="review-item ${isCorrect ? 'correct' : 'wrong'}">
+                        <div class="review-question">Câu ${index + 1}: ${q.question}</div>
+                        
+                        <div class="review-detail">
+                            ${isCorrect 
+                                ? `<span class="text-success">✔ Bạn chọn: ${userChoice.toUpperCase()} - ${userChoiceText} (Chính xác)</span>` 
+                                : `<span class="text-danger">✘ Bạn chọn: ${userChoice ? (userChoice.toUpperCase() + ' - ' + userChoiceText) : "Chưa chọn"}</span>`
+                            }
+                        </div>
+                        
+                        ${!isCorrect 
+                            ? `<div class="review-detail text-success"><strong>Đáp án đúng: ${q.correct.toUpperCase()}</strong> - ${q[q.correct]}</div>` 
+                            : '' 
+                        }
+                    </div>
+                `;
+            });
+
+            const percent = Math.round((score / quizData.length) * 100);
+            
+            quizContainer.innerHTML = `
+                <div class="result-box">
+                    <h2>Kết quả kiểm tra</h2>
+                    <div class="score-display">${score} / ${quizData.length}</div>
+                    <p>Bạn đã làm đúng ${percent}% số câu hỏi.</p>
+                </div>
+                
+                <h3 style="margin-bottom: 15px; color: #555;">Chi tiết bài làm:</h3>
+                <div class="review-container">
+                    ${reviewHTML}
+                </div>
+
+                <div class="footer-buttons" style="justify-content: center;">
+                     <button class="btn btn-next" onclick="location.reload()">Làm lại bài thi</button>
+                </div>
+            `;
+        }
+
+        // Start
+        loadQuiz();
+    </script>
+</body>
+</html>

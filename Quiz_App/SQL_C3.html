@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc nghiệm SQL (Hiển thị chi tiết đáp án)</title>
+    <style>
+        /* CSS - Giao diện */
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0;
+        }
+
+        .quiz-container {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 700px;
+            max-width: 95%;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .quiz-header { margin-bottom: 20px; }
+        .quiz-header h2 { margin: 0 0 10px 0; color: #1a1a1a; font-size: 22px; }
+
+        .progress-bar {
+            height: 6px; background-color: #e9ecef; border-radius: 3px; overflow: hidden; margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%; background-color: #0d6efd; width: 0%; transition: width 0.3s ease;
+        }
+        .progress-text {
+            color: #6c757d; font-size: 14px; margin-top: 5px; display: block; text-align: right;
+        }
+
+        .question-text {
+            font-size: 18px; font-weight: 600; margin-bottom: 25px; color: #212529; line-height: 1.5;
+        }
+
+        .option-list { list-style-type: none; padding: 0; margin: 0; }
+        .option-item {
+            background-color: #fff; border: 2px solid #e9ecef; border-radius: 8px; padding: 15px;
+            margin-bottom: 12px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center;
+        }
+        .option-item:hover { background-color: #f8f9fa; border-color: #dee2e6; }
+        .option-item.selected {
+            background-color: #e7f1ff; border-color: #0d6efd; color: #0d6efd; font-weight: 500;
+        }
+
+        .footer-buttons {
+            display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-prev { background-color: #e9ecef; color: #495057; }
+        .btn-next { background-color: #0d6efd; color: white; }
+        .btn-next:hover { background-color: #0b5ed7; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* --- CSS CHO PHẦN KẾT QUẢ --- */
+        .result-box { text-align: center; margin-bottom: 20px; }
+        .score-display { font-size: 40px; font-weight: bold; color: #0d6efd; margin: 10px 0; }
+        
+        .review-container {
+            max-height: 500px;
+            overflow-y: auto;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .review-item {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+        }
+
+        .review-item.correct {
+            background-color: #d1e7dd;
+            border-color: #badbcc;
+        }
+
+        .review-item.wrong {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+
+        .review-question { font-weight: bold; margin-bottom: 8px; }
+        .review-detail { font-size: 14px; margin: 4px 0; line-height: 1.4; }
+        .text-success { color: #0f5132; font-weight: bold; }
+        .text-danger { color: #842029; font-weight: bold; }
+        
+        .review-container::-webkit-scrollbar { width: 8px; }
+        .review-container::-webkit-scrollbar-track { background: #f1f1f1; }
+        .review-container::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quizContainer">
+        <div class="quiz-header">
+            <h2>Kiểm tra kiến thức SQL</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-text" id="progressText">Câu 1/23</span>
+        </div>
+
+        <div id="quiz-content">
+            <div class="question-text" id="question">Loading...</div>
+            <ul class="option-list" id="options"></ul>
+        </div>
+
+        <div class="footer-buttons">
+            <button class="btn btn-prev" id="prevBtn" onclick="prevQuestion()" disabled>Quay lại</button>
+            <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Tiếp theo</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Dữ liệu câu hỏi (23 câu) ---
+       // --- Dữ liệu câu hỏi mới (14 câu về View) ---
+        const quizData = [
+            {
+                question: "Khái niệm nào sau đây mô tả chính xác nhất về View (Khung nhìn) trong SQL Server?",
+                a: "View là một bảng thực sự, chứa tất cả dữ liệu từ các bảng gốc được chọn.",
+                b: "View là một bảng tạm thời, chỉ gồm một số thuộc tính từ nhiều bảng khác nhau và không chứa dữ liệu, nó chỉ là truy vấn kết hợp dữ liệu.",
+                c: "View là một loại Stored Procedure dùng để thực hiện các thao tác DML.",
+                d: "View là một đối tượng lưu trữ dữ liệu đã được tổng hợp và tính toán trước.",
+                correct: "b"
+            },
+            {
+                question: "Ý nghĩa chính của việc sử dụng View là gì?",
+                a: "Tăng tốc độ truy vấn dữ liệu bằng cách lưu trữ dữ liệu trước.",
+                b: "Giúp truy cập đến dữ liệu dễ dàng và đảm bảo an toàn dữ liệu.",
+                c: "Cho phép người dùng thực hiện các thao tác quản trị hệ thống.",
+                d: "Thay thế hoàn toàn các bảng vật lý trong cơ sở dữ liệu.",
+                correct: "b"
+            },
+            {
+                question: "Người dùng (NSD) có thể áp dụng ngôn ngữ thao tác dữ liệu (DML) trên các View như thế nào?",
+                a: "Hoàn toàn không thể, View chỉ dùng để xem dữ liệu.",
+                b: "Có thể áp dụng ngôn ngữ thao tác dữ liệu trên các View giống như Table.",
+                c: "Chỉ có thể dùng lệnh SELECT và UPDATE.",
+                d: "Chỉ có thể dùng lệnh INSERT và DELETE.",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp cơ bản để tạo View là gì?",
+                a: "CREATE TABLE Tên_khung_nhìn AS select_statement;",
+                b: "CREATE VIEW Tên_khung_nhìn [ trường 1, trường 2, ... ] AS select_statement [ WITH CHECK OPTION ];",
+                c: "ALTER VIEW Tên_khung_nhìn AS select_statement;",
+                d: "INSERT INTO VIEW Tên_khung_nhìn select_statement;",
+                correct: "b"
+            },
+            {
+                question: "Mệnh đề nào được sử dụng để mã hóa View, ngăn không cho người khác xem và thay đổi nội dung của View?",
+                a: "WITH CHECK OPTION",
+                b: "WITH ENCRYPTION",
+                c: "WITH SCHEMABINDING",
+                d: "WITH NOEXPAND",
+                correct: "b"
+            },
+            {
+                question: "Thủ tục nào được dùng để xem định nghĩa (nội dung) của một View?",
+                a: "sp_rename",
+                b: "sp_spaceused",
+                c: "sp_helptext",
+                d: "sp_configure",
+                correct: "c"
+            },
+            {
+                question: "Một trong những mục đích sử dụng View là để:",
+                a: "Tăng tính phức tạp của dữ liệu đối với NSD đơn giản.",
+                b: "Tạo ra bảng ảo có dữ liệu theo yêu cầu cho NSD và sử dụng trong thiết kế báo cáo.",
+                c: "Mở rộng quyền truy cập dữ liệu của mọi người dùng.",
+                d: "Giới hạn việc sử dụng các hàm tổng hợp.",
+                correct: "b"
+            },
+            {
+                question: "Trong trường hợp nào thì không thể sử dụng các thao tác Insert hay Delete để thay đổi dữ liệu thông qua View?",
+                a: "View định nghĩa dữ liệu chỉ trên một bảng.",
+                b: "Trong định nghĩa View có chứa mệnh đề WITH CHECK OPTION.",
+                c: "Trong định nghĩa View có chứa mệnh đề Inner join.",
+                d: "View được tạo với WITH SCHEMABINDING.",
+                correct: "c"
+            },
+            {
+                question: "Khi tạo View có sử dụng mệnh đề WITH CHECK OPTION, điều gì sẽ xảy ra?",
+                a: "Mọi thao tác Insert và Update đều bị cấm.",
+                b: "Chỉ những bản ghi thỏa mãn điều kiện của View mới được Insert, Update.",
+                c: "View không thể được tạo chỉ mục.",
+                d: "Nội dung của View sẽ được mã hóa.",
+                correct: "b"
+            },
+            {
+                question: "Điều kiện bắt buộc đầu tiên để một View có thể được tạo chỉ mục là gì?",
+                a: "Phải có mệnh đề WITH CHECK OPTION.",
+                b: "Phải có mệnh đề WITH ENCRYPTION.",
+                c: "Phải có mệnh đề WITH SCHEMABINDING.",
+                d: "View chỉ được định nghĩa trên một bảng duy nhất.",
+                correct: "c"
+            },
+            {
+                question: "Khi tạo View với WITH SCHEMABINDING để tạo chỉ mục, View không được chứa thành phần nào sau đây?",
+                a: "Tên người dùng hoặc dbo.",
+                b: "Hàm count()",
+                c: "Mệnh đề INNER JOIN",
+                d: "Mệnh đề WHERE",
+                correct: "b"
+            },
+            {
+                question: "Khi tạo View với WITH SCHEMABINDING để tạo chỉ mục, View không được chứa thành phần nào sau đây?",
+                a: "Mệnh đề Top",
+                b: "Mệnh đề GROUP BY",
+                c: "Mệnh đề FROM",
+                d: "Tên thuộc tính được đặt biệt danh",
+                correct: "a"
+            },
+            {
+                question: "Khi xóa một View, điều gì sẽ xảy ra với các View khác được xây dựng dựa trên View đó?",
+                a: "Các View khác vẫn được giữ nguyên và không bị ảnh hưởng.",
+                b: "Mọi view được xây dựng dựa trên view đó cũng bị xóa.",
+                c: "Các View khác sẽ tự động được cập nhật lại định nghĩa.",
+                d: "Các View khác sẽ bị khóa cho đến khi View gốc được tạo lại.",
+                correct: "b"
+            },
+            {
+                question: "Nếu một thuộc tính trong View được xây dựng từ một biểu thức (ví dụ: tính tuổi từ ngày sinh) thì bắt buộc phải tuân thủ điều gì?",
+                a: "Bắt buộc phải được đặt là khóa chính.",
+                b: "Bắt buộc phải đặt tên cho thuộc tính đó.",
+                c: "Bắt buộc phải là kiểu dữ liệu số.",
+                d: "Bắt buộc phải được mã hóa.",
+                correct: "b"
+            }
+        ];
+
+        let currentQuiz = 0;
+        let userAnswers = {};
+
+        const questionEl = document.getElementById('question');
+        const optionsEl = document.getElementById('options');
+        const progressTextEl = document.getElementById('progressText');
+        const progressFillEl = document.getElementById('progressFill');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const quizContainer = document.getElementById('quizContainer');
+
+        function loadQuiz() {
+            optionsEl.innerHTML = "";
+            const currentData = quizData[currentQuiz];
+
+            // Update Header info
+            progressTextEl.innerText = `Câu ${currentQuiz + 1}/${quizData.length}`;
+            const percent = ((currentQuiz + 1) / quizData.length) * 100;
+            progressFillEl.style.width = `${percent}%`;
+
+            // Update Question
+            questionEl.innerText = currentData.question;
+
+            // Render Options
+            const options = ['a', 'b', 'c', 'd'];
+            options.forEach(key => {
+                const li = document.createElement('li');
+                li.classList.add('option-item');
+                // Nếu người dùng đã chọn trước đó thì highlight
+                if (userAnswers[currentQuiz] === key) {
+                    li.classList.add('selected');
+                }
+
+                // Nội dung: "A. Nội dung đáp án"
+                li.innerHTML = `<strong>${key.toUpperCase()}.</strong> &nbsp; ${currentData[key]}`;
+                
+                li.addEventListener('click', () => selectOption(key, li));
+                optionsEl.appendChild(li);
+            });
+
+            // Button states
+            prevBtn.disabled = currentQuiz === 0;
+            if (currentQuiz === quizData.length - 1) {
+                nextBtn.innerText = "Nộp bài";
+                nextBtn.style.backgroundColor = "#28a745";
+            } else {
+                nextBtn.innerText = "Tiếp theo";
+                nextBtn.style.backgroundColor = "#0d6efd";
+            }
+        }
+
+        function selectOption(key, element) {
+            userAnswers[currentQuiz] = key;
+            const items = document.querySelectorAll('.option-item');
+            items.forEach(i => i.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function nextQuestion() {
+            if (currentQuiz < quizData.length - 1) {
+                currentQuiz++;
+                loadQuiz();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuiz > 0) {
+                currentQuiz--;
+                loadQuiz();
+            }
+        }
+
+        // --- HÀM XỬ LÝ KẾT QUẢ ĐÃ CẬP NHẬT ---
+        function finishQuiz() {
+            let score = 0;
+            let reviewHTML = "";
+
+            quizData.forEach((q, index) => {
+                const userChoice = userAnswers[index];
+                const isCorrect = userChoice === q.correct;
+                
+                // Lấy nội dung text của lựa chọn người dùng (nếu có)
+                const userChoiceText = userChoice ? q[userChoice] : "";
+
+                if (isCorrect) score++;
+
+                reviewHTML += `
+                    <div class="review-item ${isCorrect ? 'correct' : 'wrong'}">
+                        <div class="review-question">Câu ${index + 1}: ${q.question}</div>
+                        
+                        <div class="review-detail">
+                            ${isCorrect 
+                                ? `<span class="text-success">✔ Bạn chọn: ${userChoice.toUpperCase()} - ${userChoiceText} (Chính xác)</span>` 
+                                : `<span class="text-danger">✘ Bạn chọn: ${userChoice ? (userChoice.toUpperCase() + ' - ' + userChoiceText) : "Chưa chọn"}</span>`
+                            }
+                        </div>
+                        
+                        ${!isCorrect 
+                            ? `<div class="review-detail text-success"><strong>Đáp án đúng: ${q.correct.toUpperCase()}</strong> - ${q[q.correct]}</div>` 
+                            : '' 
+                        }
+                    </div>
+                `;
+            });
+
+            const percent = Math.round((score / quizData.length) * 100);
+            
+            quizContainer.innerHTML = `
+                <div class="result-box">
+                    <h2>Kết quả kiểm tra</h2>
+                    <div class="score-display">${score} / ${quizData.length}</div>
+                    <p>Bạn đã làm đúng ${percent}% số câu hỏi.</p>
+                </div>
+                
+                <h3 style="margin-bottom: 15px; color: #555;">Chi tiết bài làm:</h3>
+                <div class="review-container">
+                    ${reviewHTML}
+                </div>
+
+                <div class="footer-buttons" style="justify-content: center;">
+                     <button class="btn btn-next" onclick="location.reload()">Làm lại bài thi</button>
+                </div>
+            `;
+        }
+
+        // Start
+        loadQuiz();
+    </script>
+</body>
+</html>

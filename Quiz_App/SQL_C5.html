@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc nghiệm SQL (Hiển thị chi tiết đáp án)</title>
+    <style>
+        /* CSS - Giao diện */
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0;
+        }
+
+        .quiz-container {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 700px;
+            max-width: 95%;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .quiz-header { margin-bottom: 20px; }
+        .quiz-header h2 { margin: 0 0 10px 0; color: #1a1a1a; font-size: 22px; }
+
+        .progress-bar {
+            height: 6px; background-color: #e9ecef; border-radius: 3px; overflow: hidden; margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%; background-color: #0d6efd; width: 0%; transition: width 0.3s ease;
+        }
+        .progress-text {
+            color: #6c757d; font-size: 14px; margin-top: 5px; display: block; text-align: right;
+        }
+
+        .question-text {
+            font-size: 18px; font-weight: 600; margin-bottom: 25px; color: #212529; line-height: 1.5;
+        }
+
+        .option-list { list-style-type: none; padding: 0; margin: 0; }
+        .option-item {
+            background-color: #fff; border: 2px solid #e9ecef; border-radius: 8px; padding: 15px;
+            margin-bottom: 12px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center;
+        }
+        .option-item:hover { background-color: #f8f9fa; border-color: #dee2e6; }
+        .option-item.selected {
+            background-color: #e7f1ff; border-color: #0d6efd; color: #0d6efd; font-weight: 500;
+        }
+
+        .footer-buttons {
+            display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-prev { background-color: #e9ecef; color: #495057; }
+        .btn-next { background-color: #0d6efd; color: white; }
+        .btn-next:hover { background-color: #0b5ed7; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* --- CSS CHO PHẦN KẾT QUẢ --- */
+        .result-box { text-align: center; margin-bottom: 20px; }
+        .score-display { font-size: 40px; font-weight: bold; color: #0d6efd; margin: 10px 0; }
+        
+        .review-container {
+            max-height: 500px;
+            overflow-y: auto;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .review-item {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+        }
+
+        .review-item.correct {
+            background-color: #d1e7dd;
+            border-color: #badbcc;
+        }
+
+        .review-item.wrong {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+
+        .review-question { font-weight: bold; margin-bottom: 8px; }
+        .review-detail { font-size: 14px; margin: 4px 0; line-height: 1.4; }
+        .text-success { color: #0f5132; font-weight: bold; }
+        .text-danger { color: #842029; font-weight: bold; }
+        
+        .review-container::-webkit-scrollbar { width: 8px; }
+        .review-container::-webkit-scrollbar-track { background: #f1f1f1; }
+        .review-container::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quizContainer">
+        <div class="quiz-header">
+            <h2>Kiểm tra kiến thức SQL</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-text" id="progressText">Câu 1/23</span>
+        </div>
+
+        <div id="quiz-content">
+            <div class="question-text" id="question">Loading...</div>
+            <ul class="option-list" id="options"></ul>
+        </div>
+
+        <div class="footer-buttons">
+            <button class="btn btn-prev" id="prevBtn" onclick="prevQuestion()" disabled>Quay lại</button>
+            <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Tiếp theo</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Dữ liệu câu hỏi (23 câu) ---
+       // --- Dữ liệu câu hỏi mới (14 câu về View) ---
+       // --- Dữ liệu câu hỏi mới (29 câu - Trigger, Transaction, Lock) ---
+        const quizData = [
+            // --- Phần 1: Khái niệm và Phân loại Trigger ---
+            {
+                question: "Khái niệm nào sau đây mô tả đúng nhất về Trigger?",
+                a: "Là một loại thủ tục lưu trữ (stored procedure) được thực thi thủ công.",
+                b: "Là một đối tượng dữ liệu đặc biệt, tương tự nội thủ tục, thực thi trong quá trình thao tác dữ liệu (DML trigger) hoặc trong các hành động với mô hình dữ liệu (DDL trigger).",
+                c: "Là một hàm người dùng dùng để tính toán giá trị.",
+                d: "Là một ràng buộc (constraint) dữ liệu thông thường.",
+                correct: "b"
+            },
+            {
+                question: "Trigger được phát sinh khi nào?",
+                a: "Chỉ sau khi một giao dịch (transaction) được COMMIT.",
+                b: "Sau những hành vi thêm mới hay thay đổi, xóa trên bảng.",
+                c: "Chỉ khi gọi thủ tục lưu trữ liên quan.",
+                d: "Chỉ khi có hành động SELECT dữ liệu.",
+                correct: "b"
+            },
+            {
+                question: "Theo tài liệu, Trigger được phân loại thành mấy loại chính?",
+                a: "1 loại: DML Trigger.",
+                b: "2 loại: DML Trigger và DDL Trigger.",
+                c: "3 loại: DML, DDL và Logon Trigger.",
+                d: "2 loại: After trigger và Instead of trigger.",
+                correct: "b"
+            },
+            {
+                question: "DML trigger tác động lên một bảng trong quá trình nào?",
+                a: "Create, Alter, Drop, Login.",
+                b: "Insert, Update, Delete.",
+                c: "Select.",
+                d: "Chỉ Insert và Update.",
+                correct: "b"
+            },
+            {
+                question: "DDL trigger xảy ra khi có các hành động nào sau đây?",
+                a: "Insert, Update, Delete.",
+                b: "Create, alter, drop, login.",
+                c: "Chỉ tạo bảng (Create Table).",
+                d: "Chỉ xóa bản ghi (Delete).",
+                correct: "b"
+            },
+            {
+                question: "Đặc điểm nào sau đây không thuộc về Trigger?",
+                a: "Gắn với 1 table / view.",
+                b: "Tự động thi hành khi có một sự kiện xảy ra.",
+                c: "Trả về giá trị và có tham số.",
+                d: "Có 2 loại: After trigger và Instead of trigger.",
+                correct: "c"
+            },
+
+            // --- Phần 2: Bảng Inserted và Deleted ---
+            {
+                question: "Trigger lưu giữ tách rời giá trị mới được đưa vào và giá trị cũ được xóa bỏ thông qua đối tượng nào?",
+                a: "Biến tạm.",
+                b: "Bảng tạm Inserted và Deleted.",
+                c: "Bảng vật lý.",
+                d: "Hàm hệ thống.",
+                correct: "b"
+            },
+            {
+                question: "Bảng Inserted lưu trữ thông tin gì?",
+                a: "Các thông tin loại bỏ khỏi CSDL.",
+                b: "Các thông tin được bổ sung vào CSDL.",
+                c: "Các bản ghi trước khi được sửa.",
+                d: "Các bản ghi đã xóa.",
+                correct: "b"
+            },
+            {
+                question: "Khi thực hiện hành động INSERT, bảng Deleted chứa gì?",
+                a: "Các bản ghi được thêm.",
+                b: "Các bản ghi trước khi được sửa.",
+                c: "Rỗng.",
+                d: "Các bản ghi sau khi sửa.",
+                correct: "c"
+            },
+            {
+                question: "Khi thực hiện hành động UPDATE, bảng Inserted chứa gì?",
+                a: "Các bản ghi trước khi được sửa.",
+                b: "Các bản ghi đã xóa.",
+                c: "Các bản ghi sau khi sửa.",
+                d: "Rỗng.",
+                correct: "c"
+            },
+            {
+                question: "Khi thực hiện hành động DELETE, bảng Deleted chứa gì?",
+                a: "Rỗng.",
+                b: "Các bản ghi đã xóa.",
+                c: "Các bản ghi sau khi sửa.",
+                d: "Các bản ghi được thêm.",
+                correct: "b"
+            },
+
+            // --- Phần 3: After trigger và Instead of Trigger ---
+            {
+                question: "Loại trigger nào mà các câu lệnh trong trigger thực hiện khi hành động của sự kiện (Insert, Update, Delete) đã được khai báo?",
+                a: "Instead of trigger.",
+                b: "After trigger.",
+                c: "DDL trigger.",
+                d: "Logon trigger.",
+                correct: "b"
+            },
+            {
+                question: "Loại trigger nào mà các câu lệnh trong trigger thực hiện thay thế cho hành động Insert, Update, Delete?",
+                a: "After trigger.",
+                b: "DML trigger.",
+                c: "Instead of trigger.",
+                d: "DDL trigger.",
+                correct: "c"
+            },
+
+            // --- Phần 4: Ứng dụng và Cú pháp Trigger ---
+            {
+                question: "Trigger thường được dùng trong các trường hợp nào sau đây?",
+                a: "Ràng buộc toàn vẹn dữ liệu.",
+                b: "Kiểm soát dữ liệu hiện tại khi có thay đổi đến giá trị trong mẩu tin của bảng.",
+                c: "Kiểm tra dữ liệu nhập vào phù hợp với mối liên hệ dữ liệu giữa các bảng với nhau.",
+                d: "Tất cả các trường hợp trên.",
+                correct: "d"
+            },
+            {
+                question: "Cú pháp cơ bản để tạo trigger trong tài liệu là gì?",
+                a: "CREATE TRIGGER name ON table | view [FOR | AFTER | INSTEAD OF] [INSERT, UPDATE, DELETE] AS BEGIN ... END",
+                b: "CREATE PROCEDURE name ON table AS BEGIN ... END",
+                c: "CREATE TABLE TRIGGER name ...",
+                d: "CREATE TRIGGER name ON table AS BEGIN ... END",
+                correct: "a"
+            },
+            {
+                question: "Lệnh nào dùng để thay đổi hoặc xóa trigger?",
+                a: "UPDATE TRIGGER tên_trigger",
+                b: "ALTER TRIGGER (để sửa) hoặc DROP TRIGGER (để xóa)",
+                c: "DELETE TRIGGER tên_trigger",
+                d: "REMOVE TRIGGER tên_trigger",
+                correct: "b"
+            },
+            {
+                question: "Để thay đổi thông số cho phép sự kiện lồng nhau (nested triggers) trên một database, lệnh nào sau đây được sử dụng?",
+                a: "exec sp_configure 'Nested Triggers' n",
+                b: "alter database tendatabase set recursive_triggers {on | off }",
+                c: "Cả A và B.",
+                d: "SET NESTED TRIGGERS = ON",
+                correct: "c"
+            },
+
+            // --- Phần 5: Transaction (Giao dịch) ---
+            {
+                question: "Khái niệm Transaction là gì?",
+                a: "Là một tập hợp các lệnh SQL luôn được thực thi một cách độc lập.",
+                b: "Là nhóm nhỏ các phát biểu: hoặc thực thi toàn bộ, hoặc không làm gì cả.",
+                c: "Là một lệnh SQL đơn lẻ.",
+                d: "Là quá trình khóa dữ liệu.",
+                correct: "b"
+            },
+            {
+                question: "Lệnh nào dùng để bắt đầu một transaction?",
+                a: "COMMIT TRANSACTION",
+                b: "ROLLBACK TRANSACTION",
+                c: "BEGIN TRANSACTION (hoặc BEGIN TRAN).",
+                d: "SAVE TRANSACTION",
+                correct: "c"
+            },
+            {
+                question: "Lệnh nào dùng để xác định kết thúc hay hoàn tất một transaction?",
+                a: "COMMIT TRANSACTION (hoặc COMMIT TRAN).",
+                b: "ROLLBACK TRANSACTION",
+                c: "BEGIN TRANSACTION",
+                d: "SAVE TRANSACTION",
+                correct: "a"
+            },
+            {
+                question: "Lệnh nào dùng để hủy bỏ các thao tác từ BEGIN hoặc điểm đánh dấu trong một transaction?",
+                a: "COMMIT TRANSACTION",
+                b: "ROLLBACK TRANSACTION",
+                c: "BEGIN TRANSACTION",
+                d: "SAVE TRANSACTION",
+                correct: "b"
+            },
+            {
+                question: "Biến @@trancount cho biết điều gì?",
+                a: "Tổng số lần COMMIT đã thực hiện.",
+                b: "Số transaction hiện đang thực hiện (chưa được kết thúc với rollback hay commit) trong connection hiện hành.",
+                c: "Tổng số lần ROLLBACK đã thực hiện.",
+                d: "Số lần BEGIN TRANSACTION được gọi.",
+                correct: "b"
+            },
+
+            // --- Phần 6: Khóa (Lock) ---
+            {
+                question: "Loại khóa nào cho phép đọc dữ liệu, nhưng không cho phép sự thay đổi nào của tài nguyên?",
+                a: "Exclusive Locks (Khóa độc quyền).",
+                b: "Update Lock.",
+                c: "Shared Locks (Khóa chia sẻ).",
+                d: "Intent Locks.",
+                correct: "c"
+            },
+            {
+                question: "Loại khóa nào ngăn hai người cùng thực hiện đọc, cập nhật, xóa, thêm bản ghi trong cùng một thời gian?",
+                a: "Shared Locks.",
+                b: "Update Lock.",
+                c: "Exclusive Locks (Khóa độc quyền).",
+                d: "Intent Locks.",
+                correct: "c"
+            },
+            {
+                question: "Khóa nào khi chưa cần cập nhật thì ở chế độ Shared Locks, và chuyển sang Exclusive Locks khi lệnh Update thực sự thực thi?",
+                a: "Exclusive Locks.",
+                b: "Shared Locks.",
+                c: "Update Lock.",
+                d: "Intent Locks.",
+                correct: "c"
+            },
+            {
+                question: "Khóa nào có chức năng thông báo về việc sẽ khóa dữ liệu?",
+                a: "Shared Locks.",
+                b: "Exclusive Locks.",
+                c: "Update Lock.",
+                d: "Intent Locks.",
+                correct: "d"
+            },
+
+            // --- Phần 7: DDL Trigger ---
+            {
+                question: "DDL Trigger dùng để làm gì?",
+                a: "Kiểm tra các hành động Insert, Update, Delete trên bảng.",
+                b: "Kiểm tra hành động có xảy ra hay không trong một đối tượng trong SQL server hoặc trên Database hoặc trên server.",
+                c: "Tạo ràng buộc toàn vẹn dữ liệu.",
+                d: "Thực thi thay cho các thao tác DML.",
+                correct: "b"
+            },
+            {
+                question: "Cú pháp cơ bản để tạo DDL Trigger là gì?",
+                a: "CREATE TRIGGER trigger_name ON table AS ...",
+                b: "CREATE TRIGGER trigger_name ON {ALL SERVER | DATABASE} {FOR | AFTER} {event_type,...} AS sql_statements",
+                c: "CREATE TRIGGER trigger",
+                d: "CREATE DDL TRIGGER trigger_name ON DATABASE AS ...",
+                correct: "b"
+            },
+            {
+                question: "Lệnh nào sau đây dùng để tắt toàn bộ trigger trên một database?",
+                a: "DISABLE",
+                b: "DISABLE TRIGGER ALL ON table name;",
+                c: "DISABLE TRIGGER ALL ON DATABASE;",
+                d: "DROP TRIGGER ALL ON DATABASE;",
+                correct: "c"
+            }
+        ];;
+
+        let currentQuiz = 0;
+        let userAnswers = {};
+
+        const questionEl = document.getElementById('question');
+        const optionsEl = document.getElementById('options');
+        const progressTextEl = document.getElementById('progressText');
+        const progressFillEl = document.getElementById('progressFill');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const quizContainer = document.getElementById('quizContainer');
+
+        function loadQuiz() {
+            optionsEl.innerHTML = "";
+            const currentData = quizData[currentQuiz];
+
+            // Update Header info
+            progressTextEl.innerText = `Câu ${currentQuiz + 1}/${quizData.length}`;
+            const percent = ((currentQuiz + 1) / quizData.length) * 100;
+            progressFillEl.style.width = `${percent}%`;
+
+            // Update Question
+            questionEl.innerText = currentData.question;
+
+            // Render Options
+            const options = ['a', 'b', 'c', 'd'];
+            options.forEach(key => {
+                const li = document.createElement('li');
+                li.classList.add('option-item');
+                // Nếu người dùng đã chọn trước đó thì highlight
+                if (userAnswers[currentQuiz] === key) {
+                    li.classList.add('selected');
+                }
+
+                // Nội dung: "A. Nội dung đáp án"
+                li.innerHTML = `<strong>${key.toUpperCase()}.</strong> &nbsp; ${currentData[key]}`;
+                
+                li.addEventListener('click', () => selectOption(key, li));
+                optionsEl.appendChild(li);
+            });
+
+            // Button states
+            prevBtn.disabled = currentQuiz === 0;
+            if (currentQuiz === quizData.length - 1) {
+                nextBtn.innerText = "Nộp bài";
+                nextBtn.style.backgroundColor = "#28a745";
+            } else {
+                nextBtn.innerText = "Tiếp theo";
+                nextBtn.style.backgroundColor = "#0d6efd";
+            }
+        }
+
+        function selectOption(key, element) {
+            userAnswers[currentQuiz] = key;
+            const items = document.querySelectorAll('.option-item');
+            items.forEach(i => i.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function nextQuestion() {
+            if (currentQuiz < quizData.length - 1) {
+                currentQuiz++;
+                loadQuiz();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuiz > 0) {
+                currentQuiz--;
+                loadQuiz();
+            }
+        }
+
+        // --- HÀM XỬ LÝ KẾT QUẢ ĐÃ CẬP NHẬT ---
+        function finishQuiz() {
+            let score = 0;
+            let reviewHTML = "";
+
+            quizData.forEach((q, index) => {
+                const userChoice = userAnswers[index];
+                const isCorrect = userChoice === q.correct;
+                
+                // Lấy nội dung text của lựa chọn người dùng (nếu có)
+                const userChoiceText = userChoice ? q[userChoice] : "";
+
+                if (isCorrect) score++;
+
+                reviewHTML += `
+                    <div class="review-item ${isCorrect ? 'correct' : 'wrong'}">
+                        <div class="review-question">Câu ${index + 1}: ${q.question}</div>
+                        
+                        <div class="review-detail">
+                            ${isCorrect 
+                                ? `<span class="text-success">✔ Bạn chọn: ${userChoice.toUpperCase()} - ${userChoiceText} (Chính xác)</span>` 
+                                : `<span class="text-danger">✘ Bạn chọn: ${userChoice ? (userChoice.toUpperCase() + ' - ' + userChoiceText) : "Chưa chọn"}</span>`
+                            }
+                        </div>
+                        
+                        ${!isCorrect 
+                            ? `<div class="review-detail text-success"><strong>Đáp án đúng: ${q.correct.toUpperCase()}</strong> - ${q[q.correct]}</div>` 
+                            : '' 
+                        }
+                    </div>
+                `;
+            });
+
+            const percent = Math.round((score / quizData.length) * 100);
+            
+            quizContainer.innerHTML = `
+                <div class="result-box">
+                    <h2>Kết quả kiểm tra</h2>
+                    <div class="score-display">${score} / ${quizData.length}</div>
+                    <p>Bạn đã làm đúng ${percent}% số câu hỏi.</p>
+                </div>
+                
+                <h3 style="margin-bottom: 15px; color: #555;">Chi tiết bài làm:</h3>
+                <div class="review-container">
+                    ${reviewHTML}
+                </div>
+
+                <div class="footer-buttons" style="justify-content: center;">
+                     <button class="btn btn-next" onclick="location.reload()">Làm lại bài thi</button>
+                </div>
+            `;
+        }
+
+        // Start
+        loadQuiz();
+    </script>
+</body>
+</html>

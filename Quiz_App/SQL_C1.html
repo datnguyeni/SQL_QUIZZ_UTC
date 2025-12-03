@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc nghiệm: Ngôn ngữ SQL (Có xem lại bài)</title>
+    <style>
+        /* CSS - Giao diện */
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0; /* Thêm padding để khi list dài không bị sát lề */
+        }
+
+        .quiz-container {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 700px;
+            max-width: 95%;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .quiz-header { margin-bottom: 20px; }
+        .quiz-header h2 { margin: 0 0 10px 0; color: #1a1a1a; font-size: 22px; }
+
+        .progress-bar {
+            height: 6px; background-color: #e9ecef; border-radius: 3px; overflow: hidden; margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%; background-color: #0d6efd; width: 0%; transition: width 0.3s ease;
+        }
+        .progress-text {
+            color: #6c757d; font-size: 14px; margin-top: 5px; display: block; text-align: right;
+        }
+
+        .question-text {
+            font-size: 18px; font-weight: 600; margin-bottom: 25px; color: #212529; line-height: 1.5;
+        }
+
+        .option-list { list-style-type: none; padding: 0; margin: 0; }
+        .option-item {
+            background-color: #fff; border: 2px solid #e9ecef; border-radius: 8px; padding: 15px;
+            margin-bottom: 12px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center;
+        }
+        .option-item:hover { background-color: #f8f9fa; border-color: #dee2e6; }
+        .option-item.selected {
+            background-color: #e7f1ff; border-color: #0d6efd; color: #0d6efd; font-weight: 500;
+        }
+
+        .footer-buttons {
+            display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .btn-prev { background-color: #e9ecef; color: #495057; }
+        .btn-next { background-color: #0d6efd; color: white; }
+        .btn-next:hover { background-color: #0b5ed7; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* --- CSS MỚI CHO PHẦN XEM LẠI KẾT QUẢ --- */
+        .result-box { text-align: center; margin-bottom: 20px; }
+        .score-display { font-size: 40px; font-weight: bold; color: #0d6efd; margin: 10px 0; }
+        
+        .review-container {
+            max-height: 500px; /* Giới hạn chiều cao để cuộn nếu quá dài */
+            overflow-y: auto;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .review-item {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+        }
+
+        .review-item.correct {
+            background-color: #d1e7dd;
+            border-color: #badbcc;
+        }
+
+        .review-item.wrong {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+
+        .review-question { font-weight: bold; margin-bottom: 8px; }
+        .review-detail { font-size: 14px; margin: 4px 0; }
+        .text-success { color: #0f5132; font-weight: bold; }
+        .text-danger { color: #842029; font-weight: bold; }
+        
+        /* Tùy chỉnh thanh cuộn cho đẹp */
+        .review-container::-webkit-scrollbar { width: 8px; }
+        .review-container::-webkit-scrollbar-track { background: #f1f1f1; }
+        .review-container::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quizContainer">
+        <div class="quiz-header">
+            <h2>Kiểm tra kiến thức SQL</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-text" id="progressText">Câu 1/29</span>
+        </div>
+
+        <div id="quiz-content">
+            <div class="question-text" id="question">Loading...</div>
+            <ul class="option-list" id="options"></ul>
+        </div>
+
+        <div class="footer-buttons">
+            <button class="btn btn-prev" id="prevBtn" onclick="prevQuestion()" disabled>Quay lại</button>
+            <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Tiếp theo</button>
+        </div>
+    </div>
+
+    <script>
+        // Dữ liệu câu hỏi (Giữ nguyên)
+        const quizData = [
+            // Phần 1
+            { question: "SQL chuẩn bao gồm khoảng bao nhiêu câu lệnh?", a: "Khoảng 10 câu lệnh", b: "Khoảng 20 câu lệnh", c: "Khoảng 40 câu lệnh", d: "Khoảng 60 câu lệnh", correct: "c" },
+            { question: "Câu lệnh nào sau đây thuộc nhóm Định nghĩa dữ liệu (DDL)?", a: "SELECT", b: "INSERT", c: "UPDATE", d: "CREATE TABLE", correct: "d" },
+            { question: "Câu lệnh nào sau đây thuộc nhóm Thao tác dữ liệu (DML)?", a: "GRANT", b: "REVOKE", c: "DELETE", d: "DECLARE", correct: "c" },
+            { question: "DDL là viết tắt của từ gì?", a: "Data Definition Language", b: "Data Manipulation Language", c: "Data Control Language", d: "Data Query Language", correct: "a" },
+            { question: "Các lệnh nào sau đây được sử dụng để định nghĩa các đối tượng trong CSDL theo DDL?", a: "SELECT, INSERT, UPDATE", b: "CREATE, ALTER, DROP", c: "GRANT, REVOKE, DENY", d: "DECLARE, OPEN, FETCH", correct: "b" },
+            { question: "Các đối tượng nào sau đây có thể là object_Name trong các lệnh DDL?", a: "table, view, stored procedure, indexes", b: "column, row, key, constraint", c: "user, role, permission", d: "database, server, schema", correct: "a" },
+            { question: "DML là viết tắt của từ gì?", a: "Data Definition Language", b: "Data Manipulation Language", c: "Data Control Language", d: "Data Query Language", correct: "b" },
+            { question: "Các câu lệnh DML (Ngôn ngữ thao tác dữ liệu) bao gồm:", a: "CREATE, ALTER, DROP", b: "SELECT, INSERT, UPDATE, DELETE", c: "GRANT, REVOKE, DENY", d: "DECLARE, OPEN, FETCH", correct: "b" },
+            // Phần 2: SELECT
+            { question: "Chức năng của câu lệnh SELECT là gì?", a: "Định nghĩa cấu trúc bảng", b: "Cập nhật dữ liệu", c: "Truy xuất dữ liệu từ các dòng và các cột của một hoặc nhiều bảng", d: "Xóa dữ liệu", correct: "c" },
+            { question: "Trong cú pháp của SELECT, mệnh đề nào được sử dụng để lọc các dòng dữ liệu thỏa mãn một điều kiện?", a: "FROM", b: "GROUP BY", c: "WHERE", d: "ORDER BY", correct: "c" },
+            { question: "Để thay đổi tiêu đề (bí danh) của một cột trong câu lệnh SELECT, bạn có thể sử dụng cú pháp nào?", a: "tên_trường AS tiêu đề cột", b: "tiêu đề cột = tên_trường", c: "tên trường tiêu đề cột", d: "Cả A, B, và C", correct: "d" },
+            { question: "Mệnh đề nào được sử dụng để sắp xếp kết quả truy vấn trong SELECT?", a: "WHERE", b: "GROUP BY", c: "HAVING", d: "ORDER BY", correct: "d" },
+            { question: "Toán tử nào được sử dụng để lọc kết quả truy vấn dựa trên một danh sách các giá trị?", a: "BETWEEN", b: "LIKE", c: "IN và NOT IN", d: "=", correct: "c" },
+            { question: "Các loại phép nối (join) được đề cập trong tài liệu là gì?", a: "Phép nối bằng (equi-join) và phép nối tự nhiên (natural-join)", b: "Phép nối ngoài (Outer-join)", c: "Phép nối trong (INNER JOIN)", d: "Tất cả các đáp án trên", correct: "d" },
+            { question: "Để thực hiện phép nối ngoài trái (Outer-join), bạn sử dụng từ khóa nào?", a: "INNER JOIN", b: "RIGHT OUTER JOIN", c: "FULL OUTER JOIN", d: "LEFT OUTER JOIN", correct: "d" },
+            { question: "Mệnh đề GROUP BY được sử dụng với chức năng gì?", a: "Lọc các dòng dữ liệu thỏa mãn điều kiện", b: "Sắp xếp kết quả truy vấn", c: "Phân hoạch các dòng dữ liệu thành các nhóm và thực hiện các phép toán trên các nhóm đó", d: "Định nghĩa cấu trúc bảng", correct: "c" },
+            { question: "Hàm gộp nào được dùng để tính tổng các giá trị?", a: "AVG", b: "COUNT", c: "SUM", d: "MAX", correct: "c" },
+            { question: "Mệnh đề nào sau đây được sử dụng để chỉ định điều kiện đối với hàm gộp?", a: "WHERE", b: "GROUP BY", c: "HAVING", d: "ORDER BY", correct: "c" },
+            { question: "So với WHERE, mệnh đề HAVING có điểm khác biệt cơ bản nào?", a: "HAVING phải đứng trước GROUP BY", b: "HAVING cho phép sử dụng hàm gộp còn WHERE thì không", c: "WHERE cho phép sử dụng hàm gộp còn HAVING thì không", d: "HAVING chỉ dùng cho thống kê trên toàn bộ dữ liệu", correct: "b" },
+            { question: "WITH ROLLUP được sử dụng kết hợp với mệnh đề nào để cho biết kết quả của tổng các nhóm?", a: "WHERE", b: "ORDER BY", c: "GROUP BY", d: "HAVING", correct: "c" },
+            { question: "Truy vấn con (Subquery) là gì?", a: "Là một câu lệnh SQL độc lập", b: "Là một truy vấn được lồng trong một câu lệnh SELECT, INSERT, UPDATE, DELETE hoặc trong một truy vấn con khác", c: "Là một hàm gộp", d: "Là một phép nối", correct: "b" },
+            { question: "Khi sử dụng truy vấn con, điều gì cần được chú ý?", a: "Truy vấn con phải đặt trong dấu ngoặc vuông []", b: "Truy vấn con không được sử dụng hàm gộp", c: "Mệnh đề COMPUTE và ORDER BY không có trong truy vấn con", d: "Kết quả của truy vấn con phải luôn là nhiều cột", correct: "c" },
+            { question: "Toán tử nào được sử dụng với truy vấn con để kiểm tra xem truy vấn con có trả về kết quả nào không?", a: "IN", b: "LIKE", c: "EXISTS", d: "BETWEEN", correct: "c" },
+            // Phần 3: INSERT, UPDATE, DELETE
+            { question: "Câu lệnh INSERT cho phép bổ sung dữ liệu theo những cách nào?", a: "Bổ sung từng dòng dữ liệu với mỗi câu lệnh INSERT", b: "Bổ sung nhiều dòng dữ liệu bằng cách truy xuất dữ liệu từ các bảng khác", c: "Chỉ A", d: "Cả A và B", correct: "d" },
+            { question: "Khi bổ sung nhiều dòng dữ liệu bằng câu lệnh SELECT, điều kiện nào sau đây phải được thỏa mãn?", a: "Kết quả của câu lệnh SELECT phải có số cột bằng số cột được chỉ định trong bảng đích", b: "Kết quả của câu lệnh SELECT phải tương thích về kiểu dữ liệu với bảng đích", c: "Cả A và B", d: "Chỉ cần số lượng cột bằng nhau.", correct: "c" },
+            { question: "Cú pháp cơ bản của câu lệnh UPDATE là gì?", a: "UPDATE tên_bảng SET tên_cột = biểu_thức WHERE điều kiện", b: "UPDATE tên_bảng SET tên_cột = biểu_thức", c: "UPDATE tên_bảng WHERE điều kiện SET tên_cột = biểu_thức", d: "UPDATE tên_cột = biểu_thức FROM tên_bảng WHERE điều kiện", correct: "a" },
+            { question: "Mệnh đề nào là tùy chọn (optional) trong câu lệnh UPDATE?", a: "UPDATE tên_bảng", b: "SET tên_cột = biểu_thức", c: "FROM danh_sách_bảng", d: "Cả FROM danh_sách_bảng và WHERE điều kiện", correct: "d" },
+            { question: "Để xóa dữ liệu, bạn sử dụng câu lệnh nào?", a: "INSERT", b: "UPDATE", c: "DELETE", d: "SELECT", correct: "c" },
+            { question: "Để xóa toàn bộ dữ liệu trong bảng mà không cần mệnh đề WHERE, bạn có thể sử dụng câu lệnh nào?", a: "DELETE FROM tên bảng", b: "TRUNCATE TABLE tên bảng", c: "Cả A và B", d: "Không có câu lệnh nào có thể xóa toàn bộ dữ liệu mà không có WHERE", correct: "c" }
+        ];
+
+        let currentQuiz = 0;
+        let userAnswers = {};
+
+        const questionEl = document.getElementById('question');
+        const optionsEl = document.getElementById('options');
+        const progressTextEl = document.getElementById('progressText');
+        const progressFillEl = document.getElementById('progressFill');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const quizContainer = document.getElementById('quizContainer');
+
+        function loadQuiz() {
+            optionsEl.innerHTML = "";
+            const currentData = quizData[currentQuiz];
+
+            // Update Header info
+            progressTextEl.innerText = `Câu ${currentQuiz + 1}/${quizData.length}`;
+            const percent = ((currentQuiz + 1) / quizData.length) * 100;
+            progressFillEl.style.width = `${percent}%`;
+
+            // Update Question
+            questionEl.innerText = currentData.question;
+
+            // Render Options
+            const options = ['a', 'b', 'c', 'd'];
+            options.forEach(key => {
+                const li = document.createElement('li');
+                li.classList.add('option-item');
+                // Nếu người dùng đã chọn trước đó thì highlight
+                if (userAnswers[currentQuiz] === key) {
+                    li.classList.add('selected');
+                }
+
+                // Nội dung: "A. Nội dung đáp án"
+                li.innerHTML = `<strong>${key.toUpperCase()}.</strong> &nbsp; ${currentData[key]}`;
+                
+                li.addEventListener('click', () => selectOption(key, li));
+                optionsEl.appendChild(li);
+            });
+
+            // Button states
+            prevBtn.disabled = currentQuiz === 0;
+            if (currentQuiz === quizData.length - 1) {
+                nextBtn.innerText = "Nộp bài";
+                nextBtn.style.backgroundColor = "#28a745";
+            } else {
+                nextBtn.innerText = "Tiếp theo";
+                nextBtn.style.backgroundColor = "#0d6efd";
+            }
+        }
+
+        function selectOption(key, element) {
+            userAnswers[currentQuiz] = key;
+            const items = document.querySelectorAll('.option-item');
+            items.forEach(i => i.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function nextQuestion() {
+            if (currentQuiz < quizData.length - 1) {
+                currentQuiz++;
+                loadQuiz();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuiz > 0) {
+                currentQuiz--;
+                loadQuiz();
+            }
+        }
+
+        // --- HÀM XỬ LÝ KẾT QUẢ MỚI ---
+        function finishQuiz() {
+            let score = 0;
+            let reviewHTML = "";
+
+            quizData.forEach((q, index) => {
+                const userChoice = userAnswers[index];
+                const isCorrect = userChoice === q.correct;
+                
+                if (isCorrect) score++;
+
+                // Tạo nội dung xem lại cho từng câu
+                // Nếu đúng dùng class 'correct', sai dùng class 'wrong'
+                reviewHTML += `
+                    <div class="review-item ${isCorrect ? 'correct' : 'wrong'}">
+                        <div class="review-question">Câu ${index + 1}: ${q.question}</div>
+                        
+                        <div class="review-detail">
+                            ${isCorrect 
+                                ? `<span class="text-success">✔ Bạn chọn: ${userChoice.toUpperCase()} (Chính xác)</span>` 
+                                : `<span class="text-danger">✘ Bạn chọn: ${userChoice ? userChoice.toUpperCase() : "Chưa chọn"}</span>`
+                            }
+                        </div>
+                        
+                        ${!isCorrect 
+                            ? `<div class="review-detail text-success"><strong>Đáp án đúng: ${q.correct.toUpperCase()}</strong> - ${q[q.correct]}</div>` 
+                            : '' 
+                        }
+                    </div>
+                `;
+            });
+
+            const percent = Math.round((score / quizData.length) * 100);
+            
+            // Render toàn bộ màn hình kết quả
+            quizContainer.innerHTML = `
+                <div class="result-box">
+                    <h2>Kết quả kiểm tra</h2>
+                    <div class="score-display">${score} / ${quizData.length}</div>
+                    <p>Bạn đã làm đúng ${percent}% số câu hỏi.</p>
+                </div>
+                
+                <h3 style="margin-bottom: 15px; color: #555;">Chi tiết bài làm:</h3>
+                <div class="review-container">
+                    ${reviewHTML}
+                </div>
+
+                <div class="footer-buttons" style="justify-content: center;">
+                     <button class="btn btn-next" onclick="location.reload()">Làm lại bài thi</button>
+                </div>
+            `;
+        }
+
+        // Start
+        loadQuiz();
+    </script>
+</body>
+</html>
